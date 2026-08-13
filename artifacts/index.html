@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星火學習導航 Spark Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { plex: ['"IBM Plex Sans"','Helvetica Neue','Arial','sans-serif'] },
+          colors: {
+            primary:    '#0f62fe',
+            'primary-hover': '#0353e9',
+            'primary-press': '#002d9c',
+            ink:        '#161616',
+            'ink-muted':'#525252',
+            'ink-subtle':'#8c8c8c',
+            's1':       '#f4f4f4',
+            's2':       '#e0e0e0',
+            hairline:   '#e0e0e0',
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+      letter-spacing: 0.16px;
+      background: #ffffff;
+      color: #161616;
+      margin: 0;
+    }
+
+    /* ── Carbon input ── */
+    .c-input {
+      display: block; width: 100%;
+      background: #f4f4f4;
+      border: none;
+      border-bottom: 1px solid #8c8c8c;
+      padding: 13px 16px 13px 44px;
+      font-family: inherit; font-size: 16px; color: #161616;
+      letter-spacing: 0.16px; line-height: 1.5;
+      outline: none; border-radius: 0;
+      -webkit-appearance: none;
+    }
+    .c-input:focus  { border-bottom: 2px solid #0f62fe; }
+    .c-input::placeholder { color: #8c8c8c; }
+
+    /* ── Filter chip ── */
+    .chip {
+      display: inline-flex; align-items: center;
+      height: 40px; padding: 0 16px;
+      background: #ffffff; border: 1px solid #e0e0e0;
+      font-family: inherit; font-size: 14px; letter-spacing: 0.16px;
+      color: #525252; cursor: pointer; white-space: nowrap;
+      border-radius: 0; transition: background .1s, color .1s, border-color .1s;
+    }
+    .chip:hover  { background: #e0e0e0; color: #161616; }
+    .chip.active { background: #161616; color: #ffffff; border-color: #161616; }
+
+    /* ── Primary button ── */
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 48px; padding: 0 20px;
+      background: #0f62fe; color: #ffffff;
+      border: none; border-radius: 0;
+      font-family: inherit; font-size: 14px; font-weight: 400;
+      letter-spacing: 0.16px; line-height: 1;
+      cursor: pointer; text-decoration: none;
+      transition: background .1s;
+      white-space: nowrap;
+    }
+    .btn-primary:hover  { background: #0353e9; }
+    .btn-primary:active { background: #002d9c; }
+
+    /* ── Resource card ── */
+    .r-card {
+      background: #ffffff;
+      border: 1px solid #e0e0e0;
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 10px;
+      transition: background .1s;
+    }
+    .r-card:hover { background: #f4f4f4; }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-block;
+      font-size: 11px; letter-spacing: 0.32px; line-height: 1;
+      padding: 3px 8px; border-radius: 0;
+    }
+    .badge-cat  { background: #edf5ff; color: #0043ce; border: 1px solid #d0e2ff; }
+    .badge-lvl  { background: #f4f4f4; color: #525252; border: 1px solid #e0e0e0; }
+    .badge-free { background: #defbe6; color: #0e6027; border: 1px solid #a7f0ba; }
+
+    /* ── Filter scroll ── */
+    .chip-row { overflow-x: auto; scrollbar-width: none; }
+    .chip-row::-webkit-scrollbar { display: none; }
+
+    /* ── Card grid gap via outline trick ── */
+    #card-grid { gap: 1px; background: #e0e0e0; }
+    #card-grid > * { background: #ffffff; }
+
+    /* ── Fade-in animation ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp .18s ease both; }
+
+    /* ── Mobile: display title 縮小 ── */
+    @media (max-width: 639px) {
+      .hero-title { font-size: 2rem !important; line-height: 1.2 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ══ UTILITY BAR (desktop only) ═══════════════════════════════════ -->
+  <div class="hidden sm:block bg-s1 border-b border-hairline">
+    <div class="max-w-screen-xl mx-auto px-6 h-8 flex items-center justify-end">
+      <span class="text-xs text-ink-subtle">所有資源免費 · 無需帳號 · 為偏鄉學生設計</span>
+    </div>
+  </div>
+
+  <!-- ══ TOP NAV ════════════════════════════════════════════════════════ -->
+  <header class="bg-white border-b border-hairline sticky top-0 z-50 shadow-none">
+    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 h-12 flex items-center gap-3">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="shrink-0">
+        <path d="M11 2L4 11h6l-1 7 7-9h-6l1-7z" fill="#0f62fe"/>
+      </svg>
+      <span class="font-semibold text-ink text-sm sm:text-base leading-none tracking-tight">星火學習導航</span>
+      <span class="text-ink-subtle text-xs hidden sm:inline">Spark Learn</span>
+      <div class="ml-auto flex items-center gap-1">
+        <span class="text-xs text-ink-subtle hidden md:inline">偏鄉學生免費資源站</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ HERO ══════════════════════════════════════════════════════════ -->
+  <section class="bg-white border-b border-hairline">
+    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+      <p class="text-xs text-primary font-medium mb-3 tracking-widest uppercase" style="letter-spacing:.08em;">免費 · 開放 · 為你而生</p>
+      <h1 class="hero-title font-light text-ink mb-4" style="font-size:2.75rem;line-height:1.15;letter-spacing:-0.3px;">
+        好的學習機會，<br/>不該只屬於城市。
+      </h1>
+      <p class="text-base sm:text-lg text-ink-muted max-w-2xl" style="line-height:1.6;">
+        這裡收錄了真實可用的免費學習資源，不需帳號、不需付費，
+        直接點擊就能開始。適合偏鄉、資源不足、想自學的你。
+      </p>
+    </div>
+  </section>
+
+  <!-- ══ SEARCH & FILTER ════════════════════════════════════════════════ -->
+  <section class="bg-s1 border-b border-hairline sticky top-12 z-40">
+    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-3">
+
+      <!-- Search box -->
+      <div class="relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <circle cx="7.5" cy="7.5" r="5.5" stroke="#8c8c8c" stroke-width="1.5"/>
+          <path d="M12 12L16 16" stroke="#8c8c8c" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+        <input
+          id="q"
+          type="search"
+          class="c-input"
+          placeholder="搜尋資源名稱、關鍵字、說明…"
+          aria-label="搜尋學習資源"
+        />
+      </div>
+
+      <!-- Category chips -->
+      <div class="chip-row flex gap-2 pb-0.5" role="group" aria-label="分類篩選">
+        <button class="chip active" data-cat="全部"    >全部</button>
+        <button class="chip"        data-cat="基礎學科" >基礎學科</button>
+        <button class="chip"        data-cat="程式入門" >程式入門</button>
+        <button class="chip"        data-cat="語言學習" >語言學習</button>
+        <button class="chip"        data-cat="升學資訊" >升學資訊</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ MAIN CONTENT ══════════════════════════════════════════════════ -->
+  <main class="max-w-screen-xl mx-auto px-4 sm:px-6 py-8">
+
+    <!-- Result count -->
+    <p id="count" class="text-sm text-ink-subtle mb-5" aria-live="polite"></p>
+
+    <!-- Card grid -->
+    <div id="card-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"></div>
+
+    <!-- Empty state -->
+    <div id="empty" class="hidden flex flex-col items-center py-24 text-ink-subtle gap-4">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <circle cx="22" cy="22" r="15" stroke="#8c8c8c" stroke-width="2"/>
+        <path d="M33 33L43 43" stroke="#8c8c8c" stroke-width="2" stroke-linecap="square"/>
+        <path d="M16 22h12M22 16v12" stroke="#8c8c8c" stroke-width="2"/>
+      </svg>
+      <p class="text-base">找不到符合的資源，換個關鍵字試試看。</p>
+    </div>
+
+  </main>
+
+  <!-- ══ CTA BANNER ════════════════════════════════════════════════════ -->
+  <section class="bg-primary">
+    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 py-12 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-light text-white mb-2" style="letter-spacing:-0.2px;">
+          知道更多好資源？
+        </h2>
+        <p class="text-base text-blue-200" style="letter-spacing:0.16px;">
+          歡迎推薦，讓更多偏鄉學生能看見。
+        </p>
+      </div>
+      <a
+        href="https://forms.gle/"
+        target="_blank" rel="noopener noreferrer"
+        class="btn-primary shrink-0"
+        style="background:#ffffff;color:#0f62fe;"
+      >提交資源推薦 →</a>
+    </div>
+  </section>
+
+  <!-- ══ FOOTER ════════════════════════════════════════════════════════ -->
+  <footer style="background:#161616;">
+    <div class="max-w-screen-xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-8">
+      <div>
+        <div class="flex items-center gap-2 mb-3">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M11 2L4 11h6l-1 7 7-9h-6l1-7z" fill="#ffffff"/>
+          </svg>
+          <span class="font-semibold text-white text-sm">星火學習導航 Spark Learn</span>
+        </div>
+        <p class="text-xs max-w-xs" style="color:#a8a8a8;letter-spacing:0.16px;line-height:1.6;">
+          為偏鄉學生設計的免費學習資源導航站。<br/>
+          所有資源均公開可用，歡迎推薦更多好資源。
+        </p>
+      </div>
+      <p class="text-xs" style="color:#6f6f6f;letter-spacing:0.16px;">
+        以 IBM Bob AI 協助開發 · MIT License
+      </p>
+    </div>
+  </footer>
+
+  <!-- ══ JAVASCRIPT ════════════════════════════════════════════════════ -->
+  <script>
+  // ─────────────────────────────────────────────────────────────────────
+  // 📌 MOCK DATA — 直接修改此陣列新增 / 編輯 / 刪除資源
+  //
+  //   id          唯一識別碼（任意正整數，不重複即可）
+  //   title       資源名稱
+  //   category    分類，必須是：基礎學科 | 程式入門 | 語言學習 | 升學資訊
+  //   description 簡短介紹（建議 60 字以內）
+  //   url         連結
+  //   level       適合對象（自由填寫，如：國中 / 高中 / 全年齡）
+  //   free        true = 顯示「完全免費」標章
+  // ─────────────────────────────────────────────────────────────────────
+  const DATA = [
+    {
+      id: 1,
+      title:       '均一教育平台',
+      category:    '基礎學科',
+      description: '涵蓋國小到高中的數學、自然、社會影片與練習題，依課綱設計，免帳號即可觀看大部分內容。由均一基金會免費提供。',
+      url:         'https://www.junyiacademy.org/',
+      level:       '國小—高中',
+      free:        true,
+    },
+    {
+      id: 2,
+      title:       'Khan Academy（可汗學院）',
+      category:    '基礎學科',
+      description: '全球最大免費學習平台，涵蓋數學、科學、人文、SAT備考，已有繁體中文字幕，支援低頻寬播放。',
+      url:         'https://zh.khanacademy.org/',
+      level:       '全年齡',
+      free:        true,
+    },
+    {
+      id: 3,
+      title:       'PaGamO',
+      category:    '基礎學科',
+      description: '台灣本土遊戲化學習平台，以闖關方式練習數學、理化等科目，題庫對應台灣國中課綱，生動有趣。',
+      url:         'https://www.pagamo.org/',
+      level:       '國中',
+      free:        true,
+    },
+    {
+      id: 4,
+      title:       'Code.org',
+      category:    '程式入門',
+      description: '由全球頂尖科技公司支持的程式啟蒙平台，從一小時的趣味課程到完整 CS 課程都有，支援繁體中文介面。',
+      url:         'https://code.org/',
+      level:       '國小—高中',
+      free:        true,
+    },
+    {
+      id: 5,
+      title:       'Scratch 程式設計',
+      category:    '程式入門',
+      description: '麻省理工學院（MIT）開發的積木式程式語言，直接在瀏覽器操作，支援中文，不需安裝任何軟體。',
+      url:         'https://scratch.mit.edu/',
+      level:       '國小—國中',
+      free:        true,
+    },
+    {
+      id: 6,
+      title:       'Duolingo（多鄰國）',
+      category:    '語言學習',
+      description: '遊戲化英語學習，每天 5 分鐘，免費版功能完整，支援離線練習，適合長期累積英文基礎。',
+      url:         'https://www.duolingo.com/',
+      level:       '全年齡',
+      free:        true,
+    },
+    {
+      id: 7,
+      title:       'VoiceTube 看影片學英文',
+      category:    '語言學習',
+      description: '以 YouTube 真實影片學英文，附雙語字幕與單字解釋，免費帳號即可使用基本功能，聽力進步快。',
+      url:         'https://www.voicetube.com/',
+      level:       '國中—高中',
+      free:        true,
+    },
+    {
+      id: 8,
+      title:       '大學入學考試中心',
+      category:    '升學資訊',
+      description: '提供學測、指考歷屆試題免費下載，以及各大學申請管道說明，是備考與了解升學制度的第一手資源。',
+      url:         'https://www.ceec.edu.tw/',
+      level:       '高中',
+      free:        true,
+    },
+  ];
+  // ─────────────────────────────────────────────────────────────────────
+
+  let currentCat = '全部';
+
+  // ── DOM refs ──
+  const qInput   = document.getElementById('q');
+  const grid     = document.getElementById('card-grid');
+  const empty    = document.getElementById('empty');
+  const countEl  = document.getElementById('count');
+  const chips    = document.querySelectorAll('.chip');
+
+  // ── Category click ──
+  chips.forEach(btn => {
+    btn.addEventListener('click', () => {
+      chips.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCat = btn.dataset.cat;
+      render();
+    });
+  });
+
+  // ── Search input ──
+  qInput.addEventListener('input', render);
+
+  // ── Render ──
+  function render() {
+    const q = qInput.value.trim().toLowerCase();
+
+    const list = DATA.filter(r => {
+      const catOk = currentCat === '全部' || r.category === currentCat;
+      const qOk   = !q
+        || r.title.toLowerCase().includes(q)
+        || r.description.toLowerCase().includes(q)
+        || r.level.toLowerCase().includes(q)
+        || r.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+
+    // count
+    countEl.textContent = list.length
+      ? `共 ${list.length} 筆資源${q ? `（關鍵字：「${q}」）` : ''}`
+      : '';
+
+    // empty state
+    if (!list.length) {
+      grid.innerHTML = '';
+      empty.classList.remove('hidden');
+      empty.classList.add('flex');
+      return;
+    }
+    empty.classList.add('hidden');
+    empty.classList.remove('flex');
+
+    // cards
+    grid.innerHTML = list.map((r, i) => `
+      <article
+        class="r-card fade-up"
+        style="animation-delay:${i * 30}ms"
+        aria-label="${r.title}"
+      >
+        <div class="flex flex-wrap gap-1.5">
+          <span class="badge badge-cat">${r.category}</span>
+          <span class="badge badge-lvl">${r.level}</span>
+          ${r.free ? '<span class="badge badge-free">完全免費</span>' : ''}
+        </div>
+
+        <h2 class="text-base font-semibold text-ink leading-snug" style="letter-spacing:0.16px;">
+          ${r.title}
+        </h2>
+
+        <p class="text-sm text-ink-muted flex-1" style="line-height:1.55;letter-spacing:0.16px;">
+          ${r.description}
+        </p>
+
+        <a
+          href="${r.url}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-primary mt-2 w-full text-center"
+          aria-label="前往 ${r.title}"
+        >
+          前往學習&nbsp;→
+        </a>
+      </article>
+    `).join('');
+  }
+
+  // ── Init ──
+  render();
+  </script>
+</body>
+</html>
