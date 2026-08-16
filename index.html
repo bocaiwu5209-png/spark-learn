@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📸 OCR 英文單字學習</title>
+  <!-- Tesseract.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1a202c;
+      --muted: #718096;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(0,0,0,.08);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,.12);
+    }
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+    header { text-align: center; padding: 32px 0 24px; }
+    header h1 { font-size: 1.8rem; font-weight: 700; color: var(--text); }
+    header p  { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+
+    /* ── Card panel ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .panel-title {
+      font-weight: 600;
+      font-size: .85rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: .875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary   { background: var(--accent);  color: #fff; }
+    .btn-primary:hover   { background: var(--accent-hover); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e0; }
+    .btn-danger    { background: var(--danger);  color: #fff; }
+    .btn-danger:hover    { background: var(--danger-hover); }
+    .btn-success   { background: var(--success); color: #fff; }
+    .btn-success:hover   { background: #059669; }
+    .btn-sm { padding: 6px 12px; font-size: .8rem; }
+    .btn-icon { padding: 8px; border-radius: 8px; background: transparent; border: 1px solid var(--border); }
+    .btn-icon:hover { background: var(--bg); }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* ── Tab / Mode toggle ── */
+    .mode-bar {
+      display: flex;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+    .mode-tab {
+      flex: 1;
+      text-align: center;
+      padding: 8px;
+      border-radius: 7px;
+      font-size: .875rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      transition: background .15s, color .15s;
+    }
+    .mode-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    /* ── OCR Upload area ── */
+    .upload-area {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-area:hover, .upload-area.drag-over {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+    .upload-area input { display: none; }
+    .upload-area .icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-area p { color: var(--muted); font-size: .875rem; }
+
+    #preview-img {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-top: 12px;
+      display: none;
+      border: 1px solid var(--border);
+    }
+    #ocr-progress { font-size: .8rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+
+    /* ── Manual add ── */
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: .875rem;
+      font-family: inherit;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s;
+    }
+    .input-row input:focus { border-color: var(--accent); background: #fff; }
+
+    /* ── Word list ── */
+    #word-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .word-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .word-en { font-weight: 600; font-size: 1rem; min-width: 100px; }
+    .word-zh { color: var(--muted); font-size: .875rem; flex: 1; }
+    .word-actions { display: flex; gap: 6px; margin-left: auto; }
+    .badge-loading { font-size: .75rem; color: var(--accent); background: #eff6ff; padding: 2px 8px; border-radius: 999px; }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 0;
+      font-size: .9rem;
+    }
+
+    /* ── ✦ Flashcard ── */
+    #flashcard-view { display: none; }
+    .fc-counter { text-align: center; font-size: .85rem; color: var(--muted); margin-bottom: 16px; }
+    .fc-card-wrap {
+      perspective: 1000px;
+      height: 240px;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    .fc-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform .45s cubic-bezier(.4,0,.2,1);
+    }
+    .fc-card-inner.flipped { transform: rotateY(180deg); }
+    .fc-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .fc-front {
+      background: var(--surface);
+    }
+    .fc-back {
+      background: #eff6ff;
+      transform: rotateY(180deg);
+    }
+    .fc-en {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -.5px;
+      color: var(--text);
+    }
+    .fc-hint {
+      font-size: .8rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+    .fc-zh {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-align: center;
+    }
+    .fc-controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+    .fc-controls .btn { min-width: 80px; justify-content: center; }
+
+    /* ── CSV toolbar ── */
+    .csv-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1a202c;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: .85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s, transform .25s;
+      z-index: 9999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      header h1 { font-size: 1.4rem; }
+      .fc-en { font-size: 1.5rem; }
+      .fc-zh { font-size: 1.2rem; }
+      .input-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <h1>📸 OCR 英文單字學習</h1>
+    <p>拍照辨識單字 · 中文翻譯 · 單字卡複習</p>
+  </header>
+
+  <!-- Mode Toggle -->
+  <div class="mode-bar">
+    <button class="mode-tab active" id="tab-list"  onclick="switchMode('list')">📋 單字清單</button>
+    <button class="mode-tab"        id="tab-flash" onclick="switchMode('flash')">🃏 卡片複習</button>
+  </div>
+
+  <!-- ══ LIST VIEW ══════════════════════════════════════════════════════ -->
+  <div id="list-view">
+
+    <!-- OCR Upload -->
+    <div class="panel">
+      <div class="panel-title">📷 照片 OCR 辨識</div>
+      <div class="upload-area" id="upload-area"
+           onclick="document.getElementById('img-input').click()"
+           ondragover="handleDragOver(event)"
+           ondragleave="handleDragLeave(event)"
+           ondrop="handleDrop(event)">
+        <input type="file" id="img-input" accept="image/*" onchange="handleImageFile(this.files[0])"/>
+        <div class="icon">🖼️</div>
+        <p>點擊上傳圖片，或將圖片拖曳至此</p>
+        <p style="margin-top:4px;font-size:.8rem;">支援 JPG、PNG、WEBP</p>
+      </div>
+      <img id="preview-img" alt="預覽圖片" />
+      <div id="ocr-progress"></div>
+      <div id="ocr-words" class="btn-group" style="margin-top:12px;flex-wrap:wrap;gap:8px;"></div>
+    </div>
+
+    <!-- Manual Add -->
+    <div class="panel">
+      <div class="panel-title">✏️ 手動新增單字</div>
+      <div class="input-row">
+        <input type="text" id="manual-input" placeholder="輸入英文單字，按 Enter 或點擊新增"
+               onkeydown="if(event.key==='Enter') addWordManual()" />
+        <button class="btn btn-primary" onclick="addWordManual()">新增</button>
+      </div>
+    </div>
+
+    <!-- CSV Import / Export -->
+    <div class="panel">
+      <div class="panel-title">💾 備份與還原</div>
+      <div class="csv-bar">
+        <button class="btn btn-success" onclick="exportCSV()">⬇ 匯出 CSV</button>
+        <label class="btn btn-secondary" style="cursor:pointer;">
+          ⬆ 匯入 CSV
+          <input type="file" accept=".csv,text/csv" style="display:none" onchange="importCSV(this)" />
+        </label>
+        <button class="btn btn-danger" onclick="clearAll()">🗑 清空全部</button>
+      </div>
+    </div>
+
+    <!-- Word List -->
+    <div class="panel">
+      <div class="panel-title">📖 單字庫 <span id="word-count" style="font-weight:400;text-transform:none;letter-spacing:0;"></span></div>
+      <ul id="word-list"></ul>
+      <div class="empty" id="empty-hint">尚無單字，請上傳圖片或手動新增。</div>
+    </div>
+
+  </div><!-- /list-view -->
+
+  <!-- ══ FLASHCARD VIEW ═════════════════════════════════════════════════ -->
+  <div id="flashcard-view">
+
+    <div class="panel">
+      <div class="fc-counter" id="fc-counter">0 / 0</div>
+
+      <!-- Card with flip -->
+      <div class="fc-card-wrap" onclick="flipCard()">
+        <div class="fc-card-inner" id="fc-inner">
+          <div class="fc-face fc-front">
+            <div class="fc-en" id="fc-en">—</div>
+            <div class="fc-hint">點擊卡片查看翻譯</div>
+          </div>
+          <div class="fc-face fc-back">
+            <div class="fc-en" id="fc-en-back" style="font-size:1.1rem;color:var(--muted);margin-bottom:8px;"></div>
+            <div class="fc-zh" id="fc-zh">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="fc-controls">
+        <button class="btn btn-secondary" onclick="fcNav(-1)">◀ 上一個</button>
+        <button class="btn btn-icon" onclick="speakCurrent()" title="播放發音">🔊</button>
+        <button class="btn btn-primary" onclick="fcNav(1)">下一個 ▶</button>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:8px;">
+      <p style="color:var(--muted);font-size:.8rem;">點擊卡片翻面 · 點擊 🔊 發音</p>
+    </div>
+
+  </div><!-- /flashcard-view -->
+
+</div><!-- /container -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  DATA — LocalStorage
+// ════════════════════════════════════════════════════════
+const LS_KEY = 'ocr_vocab_v1';
+
+function loadWords() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveWords(arr) {
+  localStorage.setItem(LS_KEY, JSON.stringify(arr));
+}
+
+let words = loadWords(); // [{ en, zh }]
+
+// ════════════════════════════════════════════════════════
+//  RENDER — Word List
+// ════════════════════════════════════════════════════════
+function renderList() {
+  const ul    = document.getElementById('word-list');
+  const empty = document.getElementById('empty-hint');
+  const cnt   = document.getElementById('word-count');
+
+  cnt.textContent = words.length ? `（${words.length} 個）` : '';
+
+  if (words.length === 0) {
+    ul.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  ul.innerHTML = words.map((w, i) => `
+    <li class="word-item">
+      <span class="word-en">${escHtml(w.en)}</span>
+      <span class="word-zh" id="zh-${i}">
+        ${w.zh
+          ? escHtml(w.zh)
+          : '<span class="badge-loading">查詢中…</span>'}
+      </span>
+      <div class="word-actions">
+        <button class="btn btn-icon btn-sm" onclick="speak('${escAttr(w.en)}')" title="發音">🔊</button>
+        <button class="btn btn-danger btn-sm" onclick="removeWord(${i})">✕</button>
+      </div>
+    </li>
+  `).join('');
+}
+
+// ════════════════════════════════════════════════════════
+//  ADD / REMOVE words
+// ════════════════════════════════════════════════════════
+async function addWord(en) {
+  en = en.trim().toLowerCase().replace(/[^a-z'-]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!en) return;
+  if (words.find(w => w.en === en)) { showToast(`「${en}」已在單字庫`); return; }
+
+  words.push({ en, zh: '' });
+  saveWords(words);
+  renderList();
+
+  const zh = await translate(en);
+  const idx = words.findIndex(w => w.en === en);
+  if (idx !== -1) {
+    words[idx].zh = zh;
+    saveWords(words);
+    const el = document.getElementById(`zh-${idx}`);
+    if (el) el.textContent = zh;
+  }
+}
+
+function addWordManual() {
+  const inp = document.getElementById('manual-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  addWord(val);
+  inp.value = '';
+  inp.focus();
+}
+
+function removeWord(i) {
+  words.splice(i, 1);
+  saveWords(words);
+  renderList();
+  showToast('已移除');
+}
+
+function clearAll() {
+  if (!confirm('確定要清空全部單字庫嗎？')) return;
+  words = [];
+  saveWords(words);
+  renderList();
+  showToast('已清空單字庫');
+}
+
+// ════════════════════════════════════════════════════════
+//  TRANSLATE — MyMemory API
+// ════════════════════════════════════════════════════════
+async function translate(en) {
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(en)}&langpair=en|zh-TW`;
+    const res = await fetch(url);
+    const json = await res.json();
+    const zh = json?.responseData?.translatedText || '';
+    // MyMemory sometimes echoes back English when it fails
+    return zh && zh.toLowerCase() !== en.toLowerCase() ? zh : '（無翻譯）';
+  } catch {
+    return '（查詢失敗）';
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  SPEECH — Web Speech API
+// ════════════════════════════════════════════════════════
+function speak(text) {
+  if (!window.speechSynthesis) { showToast('此瀏覽器不支援語音'); return; }
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = 'en-US';
+  utt.rate = 0.9;
+  window.speechSynthesis.speak(utt);
+}
+
+// ════════════════════════════════════════════════════════
+//  OCR — Tesseract.js
+// ════════════════════════════════════════════════════════
+function handleImageFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('preview-img');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    runOCR(e.target.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+async function runOCR(src) {
+  const progress = document.getElementById('ocr-progress');
+  const container = document.getElementById('ocr-words');
+  progress.textContent = '⏳ 辨識中，請稍候…';
+  container.innerHTML = '';
+
+  try {
+    const result = await Tesseract.recognize(src, 'eng', {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          progress.textContent = `⏳ 辨識中… ${Math.round(m.progress * 100)}%`;
+        }
+      }
+    });
+
+    // Extract unique English words (3+ chars)
+    const raw = result.data.text;
+    const tokens = [...new Set(
+      raw.match(/[a-zA-Z]{3,}/g)?.map(w => w.toLowerCase()) || []
+    )];
+
+    if (tokens.length === 0) {
+      progress.textContent = '⚠️ 未偵測到英文單字，請嘗試更清晰的圖片。';
+      return;
+    }
+
+    progress.textContent = `✅ 辨識完成，找到 ${tokens.length} 個候選單字，點擊加入單字庫：`;
+
+    container.innerHTML = tokens.map(w =>
+      `<button class="btn btn-secondary btn-sm" onclick="addWord('${escAttr(w)}');this.disabled=true;this.style.opacity='.5'">
+        + ${escHtml(w)}
+      </button>`
+    ).join('');
+
+  } catch (err) {
+    progress.textContent = '❌ OCR 失敗：' + err.message;
+  }
+}
+
+// Drag & Drop
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('upload-area').classList.add('drag-over');
+}
+function handleDragLeave() {
+  document.getElementById('upload-area').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-area').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) handleImageFile(file);
+}
+
+// ════════════════════════════════════════════════════════
+//  CSV  EXPORT
+// ════════════════════════════════════════════════════════
+function exportCSV() {
+  if (words.length === 0) { showToast('單字庫是空的'); return; }
+
+  const header = '英文,中文翻譯\r\n';
+  const rows   = words.map(w => `"${w.en.replace(/"/g,'""')}","${(w.zh||'').replace(/"/g,'""')}"`).join('\r\n');
+  const bom    = '\uFEFF'; // UTF-8 BOM — 防止 Excel 亂碼
+  const blob   = new Blob([bom + header + rows], { type: 'text/csv;charset=utf-8;' });
+  const url    = URL.createObjectURL(blob);
+  const a      = document.createElement('a');
+  a.href = url;
+  a.download = `vocab_${dateStamp()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`已匯出 ${words.length} 個單字`);
+}
+
+// ════════════════════════════════════════════════════════
+//  CSV  IMPORT
+// ════════════════════════════════════════════════════════
+function importCSV(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    let text = e.target.result;
+    // Strip BOM if present
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    // Skip header row if it matches our header pattern
+    const startIdx = (lines[0]?.toLowerCase().includes('英文') || lines[0]?.toLowerCase().includes('en')) ? 1 : 0;
+
+    let added = 0, skipped = 0;
+    for (let i = startIdx; i < lines.length; i++) {
+      const cols = parseCSVLine(lines[i]);
+      const en   = (cols[0] || '').trim().toLowerCase();
+      const zh   = (cols[1] || '').trim();
+      if (!en) continue;
+      if (words.find(w => w.en === en)) { skipped++; continue; }
+      words.push({ en, zh });
+      added++;
+    }
+    saveWords(words);
+    renderList();
+    showToast(`匯入完成：新增 ${added} 個，跳過重複 ${skipped} 個`);
+    input.value = ''; // reset so same file can be re-imported
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// Simple CSV line parser (handles quoted fields)
+function parseCSVLine(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (c === ',' && !inQ) {
+      result.push(cur); cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+// ════════════════════════════════════════════════════════
+//  FLASHCARD MODE
+// ════════════════════════════════════════════════════════
+let fcIndex   = 0;
+let fcFlipped = false;
+
+function updateFlashcard() {
+  const total = words.length;
+
+  if (total === 0) {
+    document.getElementById('fc-counter').textContent = '單字庫是空的，請先新增單字。';
+    document.getElementById('fc-en').textContent      = '—';
+    document.getElementById('fc-en-back').textContent = '';
+    document.getElementById('fc-zh').textContent      = '—';
+    return;
+  }
+
+  if (fcIndex < 0)      fcIndex = total - 1;
+  if (fcIndex >= total) fcIndex = 0;
+
+  const w = words[fcIndex];
+  document.getElementById('fc-counter').textContent    = `${fcIndex + 1} / ${total}`;
+  document.getElementById('fc-en').textContent         = w.en;
+  document.getElementById('fc-en-back').textContent    = w.en;
+  document.getElementById('fc-zh').textContent         = w.zh || '（無翻譯）';
+
+  // Reset flip state
+  fcFlipped = false;
+  document.getElementById('fc-inner').classList.remove('flipped');
+}
+
+function flipCard() {
+  fcFlipped = !fcFlipped;
+  document.getElementById('fc-inner').classList.toggle('flipped', fcFlipped);
+}
+
+function fcNav(dir) {
+  fcIndex += dir;
+  updateFlashcard();
+}
+
+function speakCurrent() {
+  if (words.length === 0) return;
+  speak(words[fcIndex].en);
+}
+
+// ════════════════════════════════════════════════════════
+//  MODE SWITCH
+// ════════════════════════════════════════════════════════
+let currentMode = 'list';
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('list-view').style.display  = mode === 'list'  ? 'block' : 'none';
+  document.getElementById('flashcard-view').style.display = mode === 'flash' ? 'block' : 'none';
+  document.getElementById('tab-list').classList.toggle('active',  mode === 'list');
+  document.getElementById('tab-flash').classList.toggle('active', mode === 'flash');
+
+  if (mode === 'flash') {
+    fcIndex = 0;
+    updateFlashcard();
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  UTILITIES
+// ════════════════════════════════════════════════════════
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/'/g,"\\'").replace(/"/g,'&quot;');
+}
+function dateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+}
+
+let toastTimer;
+function showToast(msg, dur = 2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// ════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════
+renderList();
+</script>
+</body>
+</html>
